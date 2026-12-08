@@ -1,0 +1,6 @@
+.env*
+.convex
+.agents
+.claude
+node_modules
+.next

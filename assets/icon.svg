@@ -1,4 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#059669"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="32" font-weight="600" fill="#ffffff">A</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0b0c0e"/>
+  <g stroke="#1d2128" stroke-width="4">
+    <line x1="0" y1="170" x2="512" y2="170"/>
+    <line x1="0" y1="342" x2="512" y2="342"/>
+    <line x1="170" y1="0" x2="170" y2="512"/>
+    <line x1="342" y1="0" x2="342" y2="512"/>
+  </g>
+  <polyline points="96,150 176,214 232,186 296,286 352,258 416,362" fill="none" stroke="#ff7a6b" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="416" cy="362" r="26" fill="#ff7a6b"/>
 </svg>

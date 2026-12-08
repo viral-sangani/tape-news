@@ -1,0 +1,9 @@
+{
+  "node": {
+    "externalPackages": [
+      "undici",
+      "yahoo-finance2",
+      "web-push"
+    ]
+  }
+}

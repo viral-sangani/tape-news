@@ -1,6 +1,6 @@
 "use node";
 
-import { env } from "../_generated/server";
+import { env } from "./nodeEnv";
 import { OVERNIGHT_BAR_MS } from "./marketSessions";
 
 type Price = { at: number; price: number };

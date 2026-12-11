@@ -33,6 +33,13 @@ npx convex dev          # pushes functions and watches convex/
 npm run dev             # http://localhost:3000
 ```
 
+Convex is self-hosted on the team's experiments-server: `tape` is production
+(`https://tape.convex.trytitan.xyz`) and `tape-dev` is development. `.env.local`
+points `npx convex dev` at `tape-dev`; release to production with
+`npx convex deploy --env-file .env.convex-prod`. Each file holds
+`CONVEX_SELF_HOSTED_URL` and `CONVEX_SELF_HOSTED_ADMIN_KEY`; run
+`convex-project info <name>` on the server to get them.
+
 Set Convex environment variables with `npx convex env set NAME value`:
 
 | Name | Purpose |
@@ -40,7 +47,7 @@ Set Convex environment variables with `npx convex env set NAME value`:
 | `LLM_BASE_URL` | Model gateway base URL |
 | `LLM_API_KEY` | Gateway key |
 | `LLM_MODEL` | For example `claude-sonnet-5-5` or `gpt-6.1-terra` |
-| `LLM_FALLBACK_MODEL` | Optional. Used when the primary model is unavailable |
+| `LLM_FALLBACK_MODEL` | Optional. Comma-separated models tried in order when the primary is unavailable, for example `gpt-6.2-sol,gpt-6.1-terra` |
 | `JUPITER_API_KEY` | Optional. Without it, the keyless lite API is used |
 | `ALPACA_KEY_ID`, `ALPACA_SECRET_KEY` | Optional. Adds Alpaca to the Yahoo news rotation |
 | `FINNHUB_API_KEY` | Optional. Logos and the key stats fallback |

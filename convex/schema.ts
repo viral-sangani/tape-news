@@ -19,6 +19,9 @@ export const jevReview = v.object({
   writerPriority: v.optional(newsPriority),
 });
 
+// See lib/splits.ts.
+export const stockSplit = v.object({ at: v.number(), factor: v.number(), closeBefore: v.optional(v.number()) });
+
 export const coverageLevel = v.union(v.literal("Filing"), v.literal("Report"), v.literal("Unconfirmed"));
 export const publicTimeKind = v.union(v.literal("published"), v.literal("observed"));
 export const coverageSource = v.object({
@@ -59,8 +62,10 @@ export default defineSchema({
     change3d: v.optional(v.number()),
     change7d: v.optional(v.number()),
     change1m: v.optional(v.number()),
-    // Last ~23 daily closes, oldest first (bounded, used for charts).
+    // Last ~23 daily closes, oldest first (bounded, used for charts). Split-adjusted by Yahoo.
     closes: v.array(v.number()),
+    // Splits Yahoo has listed, oldest first, including one not yet in effect (at most 10).
+    splits: v.optional(v.array(stockSplit)),
     marketState: v.optional(v.string()),
     quoteUpdatedAt: v.optional(v.number()),
     priceAsOf: v.optional(v.number()),

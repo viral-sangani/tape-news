@@ -4,7 +4,8 @@ import { v } from "convex/values";
 import { yf } from "./lib/yahoo";
 import { overnightBars } from "./lib/alpacaOvernight";
 import { delayedOvernightThrough, latestYahooPrice, overnightSession } from "./lib/marketSessions";
-import { action, internalAction, env } from "./_generated/server";
+import { action, internalAction } from "./_generated/server";
+import { env } from "./lib/nodeEnv";
 import { internal } from "./_generated/api";
 
 const MIN_LIQUIDITY_XSTOCKS = 10_000;
@@ -291,14 +292,19 @@ export const refreshCloses = internalAction({
     const symbols = await ctx.runQuery(internal.data.stalestCloses, { limit: args.limit });
     for (const symbol of symbols) {
       try {
-        const chart = await yf.chart(symbol, {
-          period1: new Date(Date.now() - 45 * 864e5),
-          interval: "1d",
-        });
-        const closes = chart.quotes
-          .map((q) => q.close)
-          .filter((c): c is number => typeof c === "number");
-        await ctx.runMutation(internal.data.applyCloses, { symbol, closes });
+        const period1 = new Date(Date.now() - 45 * 864e5);
+        const chart = await yf.chart(symbol, { period1, interval: "1d", events: "split" });
+        const bars = chart.quotes.filter((q) => typeof q.close === "number");
+        const closes = bars.map((q) => q.close as number);
+        const splits = (chart.events?.splits ?? [])
+          .map((split) => ({
+            at: split.date.getTime(),
+            factor: split.denominator / split.numerator,
+            closeBefore: bars.findLast((q) => q.date.getTime() < split.date.getTime())?.close as number | undefined,
+          }))
+          .filter((split) => Number.isFinite(split.factor) && split.factor > 0 && split.factor !== 1)
+          .sort((a, b) => a.at - b.at);
+        await ctx.runMutation(internal.data.applyCloses, { symbol, closes, splits, splitsSince: period1.getTime() });
       } catch (e) {
         console.warn(`chart ${symbol} failed, trying Massive`, String(e).slice(0, 160));
         const closes = await massiveCloses(symbol).catch(() => null);

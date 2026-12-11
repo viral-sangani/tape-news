@@ -1,7 +1,8 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
-import { issuer } from "./schema";
+import { issuer, stockSplit } from "./schema";
 import { multiDayReturns } from "./lib/returns";
+import { priceOnCloseBasis } from "./lib/splits";
 import { baselineBefore } from "./lib/marketSessions";
 
 const MAX_ASSETS = 1000;
@@ -179,12 +180,13 @@ export const applyQuotes = internalMutation({
       if (!a) continue;
       const keepExisting = a.price !== undefined && (a.priceAsOf ?? 0) > (q.priceAsOf ?? 0);
       const price = keepExisting ? a.price! : q.price;
+      const priceAsOf = keepExisting ? a.priceAsOf : q.priceAsOf;
       await ctx.db.patch("assets", a._id, {
         ...q,
         price,
-        priceAsOf: keepExisting ? a.priceAsOf : q.priceAsOf,
+        priceAsOf,
         overnightQuoteStart: keepExisting ? a.overnightQuoteStart : q.overnightQuoteStart,
-        ...multiDayReturns(price, a.closes),
+        ...multiDayReturns(priceOnCloseBasis({ ...a, price, priceAsOf }, now), a.closes),
         quoteUpdatedAt: now,
       });
       const overnight = args.overnight;
@@ -208,18 +210,30 @@ export const applyQuotes = internalMutation({
 });
 
 export const applyCloses = internalMutation({
-  args: { symbol: v.string(), closes: v.array(v.number()) },
+  args: {
+    symbol: v.string(),
+    closes: v.array(v.number()),
+    // Yahoo's splits since `splitsSince`. Omitted when the closes came from another source.
+    splits: v.optional(v.array(stockSplit)),
+    splitsSince: v.optional(v.number()),
+  },
   handler: async (ctx, args) => {
     const a = await ctx.db
       .query("assets")
       .withIndex("by_symbol", (q) => q.eq("symbol", args.symbol))
       .unique();
     if (!a) return null;
+    const now = Date.now();
     const closes = args.closes.slice(-23);
+    // Older splits stay for story moves; Yahoo's list replaces the rest.
+    const kept = args.splits === undefined ? a.splits
+      : [...(a.splits ?? []).filter((split) => split.at < (args.splitsSince ?? 0)), ...args.splits].slice(-10);
+    const splits = kept?.length ? kept : undefined;
     await ctx.db.patch("assets", a._id, {
       closes,
-      ...multiDayReturns(a.price, closes),
-      closesUpdatedAt: Date.now(),
+      splits,
+      ...multiDayReturns(priceOnCloseBasis({ ...a, closes, splits }, now), closes),
+      closesUpdatedAt: now,
     });
     return null;
   },

@@ -3,10 +3,12 @@
 import YahooFinance from "yahoo-finance2";
 import { overnightBars } from "./alpacaOvernight";
 import { baselineBefore, delayedOvernightThrough, OVERNIGHT_BAR_MS, overnightSession } from "./marketSessions";
+import { unadjustForSplits, type Split } from "./splits";
 
 export const yf = new YahooFinance({ suppressNotices: ["yahooSurvey"] });
 
-export async function priceAtPublication(symbol: string, timestamp: number) {
+/** Price before the story, as traded then. `splits` are the asset's listed splits. */
+export async function priceAtPublication(symbol: string, timestamp: number, splits?: readonly Split[]) {
   const session = overnightSession(timestamp);
   if (session && delayedOvernightThrough(Date.now(), session.end) >= Math.floor(timestamp / OVERNIGHT_BAR_MS) * OVERNIGHT_BAR_MS) {
     const through = Math.floor(timestamp / OVERNIGHT_BAR_MS) * OVERNIGHT_BAR_MS;
@@ -21,7 +23,8 @@ export async function priceAtPublication(symbol: string, timestamp: number) {
     includePrePost: true,
   });
   const bar = quotes.findLast((q) => q.date.getTime() + 5 * 60_000 <= timestamp && q.close != null && q.close > 0);
-  return bar?.close ?? undefined;
+  // Yahoo's bars are adjusted for splits it has listed, even ones after this story.
+  return bar?.close ? unadjustForSplits(bar.close, bar.date.getTime(), splits) : undefined;
 }
 
 export async function reportedEarnings(symbol: string, publishedAt: number) {

@@ -3,7 +3,8 @@
 import { sendNotification, WebPushError } from "web-push";
 import { v, type Infer } from "convex/values";
 import { internal } from "./_generated/api";
-import { env, internalAction, type ActionCtx } from "./_generated/server";
+import { internalAction, type ActionCtx } from "./_generated/server";
+import { env } from "./lib/nodeEnv";
 
 import { alertSeverity } from "./schema";
 import { priorityRank } from "./lib/newsClassification";

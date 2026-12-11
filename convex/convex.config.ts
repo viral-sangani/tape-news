@@ -8,6 +8,7 @@ const app = defineApp({
     LLM_API_KEY: v.optional(v.string()),
     // e.g. "claude-sonnet-5-5" or "gpt-6.1-terra"
     LLM_MODEL: v.optional(v.string()),
+    // Models tried in order when LLM_MODEL is unavailable, e.g. "gpt-6.2-sol,gpt-6.1-terra"
     LLM_FALLBACK_MODEL: v.optional(v.string()),
     OPENROUTER_API_KEY: v.optional(v.string()),
     JEV_MODE: v.optional(v.union(v.literal("shadow"), v.literal("active"))),

@@ -3,7 +3,8 @@
 import { v, type Infer } from "convex/values";
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
-import { internalAction, env, type ActionCtx } from "./_generated/server";
+import { internalAction, type ActionCtx } from "./_generated/server";
+import { env } from "./lib/nodeEnv";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { withDeadline } from "./lib/deadline";
@@ -114,18 +115,32 @@ async function writeCard(model: string, user: string): Promise<Card | null> {
   return card;
 }
 
+function errorStatus(error: unknown) {
+  return error instanceof Anthropic.APIError || error instanceof OpenAI.APIError ? error.status : undefined;
+}
+
+/** Rate limits, server errors, network failures and timeouts: another model may still answer. */
+function unavailable(error: unknown) {
+  const status = errorStatus(error);
+  return status === 429 || (status !== undefined && status >= 500)
+    || error instanceof Anthropic.APIConnectionError || error instanceof OpenAI.APIConnectionError
+    || (error instanceof Error && error.message.endsWith("card generation timed out"));
+}
+
+/** Tries the main model, then each LLM_FALLBACK_MODEL entry (comma-separated) in order while models are unavailable. */
 async function generateCard(model: string, input: string) {
-  try {
-    return { model, card: await withDeadline(writeCard(model, input), 15_000, "card generation") };
-  } catch (error) {
-    const fallback = env.LLM_FALLBACK_MODEL;
-    const status = error instanceof Anthropic.APIError || error instanceof OpenAI.APIError ? error.status : undefined;
-    const unavailable = status === 429 || (status !== undefined && status >= 500)
-      || error instanceof Anthropic.APIConnectionError || error instanceof OpenAI.APIConnectionError
-      || (error instanceof Error && error.message === "card generation timed out");
-    if (!fallback || fallback === model || !unavailable) throw error;
-    return { model: fallback, card: await withDeadline(writeCard(fallback, input), 33_000, "fallback card generation") };
+  const fallbacks = (env.LLM_FALLBACK_MODEL ?? "").split(",").map((name) => name.trim()).filter((name) => name && name !== model);
+  const models = [model, ...new Set(fallbacks)];
+  for (const [i, candidate] of models.entries()) {
+    try {
+      const card = await withDeadline(writeCard(candidate, input), i === 0 ? 15_000 : 33_000, i === 0 ? "card generation" : "fallback card generation");
+      return { model: candidate, card };
+    } catch (error) {
+      if (i === models.length - 1 || !unavailable(error)) throw error;
+      console.warn(`${candidate} unavailable (${errorStatus(error) ?? (error instanceof Error ? error.message : "error")}), trying ${models[i + 1]}`);
+    }
   }
+  throw new Error("No model configured");
 }
 
 function publisher(item: Doc<"newsItems">) {
@@ -203,7 +218,7 @@ async function createCard(
   if (!Number.isInteger(result.impact) || result.impact < 1 || result.impact > 5) throw new Error("Invalid impact score");
   const matched = candidates.find((s) => s._id === result.eventId);
   const referencePrice = !matched || publishedAt < matched.publishedAt || (publishedAt === matched.publishedAt && !matched.referencePrice)
-    ? await withDeadline(priceAtPublication(item.symbol, publishedAt), 6500, "publication price").catch(() => undefined) : undefined;
+    ? await withDeadline(priceAtPublication(item.symbol, publishedAt, asset.splits), 6500, "publication price").catch(() => undefined) : undefined;
   return {
     title: result.title.trim(),
     summary: result.summary.trim(),

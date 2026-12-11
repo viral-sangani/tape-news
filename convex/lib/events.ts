@@ -1,5 +1,6 @@
 import type { Doc } from "../_generated/dataModel";
 import { pct } from "./returns";
+import { adjustForSplits, priceOnCloseBasis } from "./splits";
 
 export const HOUR = 3_600_000;
 export const EVENT_LOOKBACK = 48 * HOUR;
@@ -64,11 +65,19 @@ export function publicOrder(source: Source) {
   return source.publishedAt ?? source.receipts?.[0]?.receivedAt ?? Number.POSITIVE_INFINITY;
 }
 
+/** The story's reference price on the same share basis as the asset's latest price, across any split between them. */
+export function referenceOnPriceBasis(story: Doc<"stories">, asset: Doc<"assets"> | null) {
+  const reference = story.referencePrice;
+  if (reference === undefined || !asset?.splits?.length || !asset.price || asset.priceAsOf === undefined) return reference;
+  const then = adjustForSplits(reference, story.publishedAt, asset.splits, (split) => split.closeBefore);
+  return then * asset.price / priceOnCloseBasis(asset, asset.priceAsOf)!;
+}
+
 export function storyMove(story: Doc<"stories">, asset: Doc<"assets"> | null) {
   if (!asset?.priceAsOf || asset.priceAsOf <= story.publishedAt) return undefined;
   const overnight = asset.overnightQuoteStart;
   if (overnight !== undefined && story.publishedAt >= overnight && story.overnightReferenceCheckedFor !== overnight) return undefined;
-  return pct(asset.price, story.referencePrice);
+  return pct(asset.price, referenceOnPriceBasis(story, asset));
 }
 
 export function displayedStoryMove(story: Doc<"stories">, asset: Doc<"assets"> | null) {

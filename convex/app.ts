@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { query, type QueryCtx } from "./_generated/server";
-import { articleReceipt, articleUrl, displayedStoryMove, legacyCoverage, publicOrder, sameSource } from "./lib/events";
+import { articleReceipt, articleUrl, displayedStoryMove, legacyCoverage, publicOrder, referenceOnPriceBasis, sameSource } from "./lib/events";
 import { notificationPriority, sentimentFromBullets } from "./lib/newsClassification";
 import type { Doc } from "./_generated/dataModel";
 
@@ -184,7 +184,7 @@ export const detail = query({
       storyTiming: story ? {
         firstPublicAt: story.publishedAt,
         firstPublicKind: story.publicTimeKind ?? null,
-        referencePrice: story.referencePrice ?? null,
+        referencePrice: referenceOnPriceBasis(story, a) ?? null,
         ...displayedStoryMove(story, a),
         priceAsOf: a.priceAsOf ?? null,
         overnightQuote: a.overnightQuoteStart !== undefined,
